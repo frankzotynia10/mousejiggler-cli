@@ -35,6 +35,9 @@ func TestTaskXML(t *testing.T) {
 	if v.Args != "run" {
 		t.Fatalf("args: %s", v.Args)
 	}
+	if !strings.Contains(out, "<RunLevel>HighestAvailable</RunLevel>") {
+		t.Fatal("task must run elevated")
+	}
 	if !v.Wake {
 		t.Fatal("WakeToRun not set")
 	}

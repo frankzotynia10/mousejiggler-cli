@@ -12,7 +12,9 @@ import (
 //     user's desktop session to send input),
 //   - re-triggers at each window start on scheduled days with WakeToRun, so a
 //     sleeping PC wakes up and the loop is (re)started if it isn't running,
-//   - never runs two copies, never times out, ignores battery state.
+//   - never runs two copies, never times out, ignores battery state,
+//   - runs elevated, so its input isn't dropped while an admin window
+//     (installer, updater, Task Manager) has focus.
 func taskXML(userID, exe, args string, s Schedule) string {
 	var b strings.Builder
 	esc := html.EscapeString
@@ -51,7 +53,7 @@ func taskXML(userID, exe, args string, s Schedule) string {
     <Principal id="Author">
       <UserId>` + esc(userID) + `</UserId>
       <LogonType>InteractiveToken</LogonType>
-      <RunLevel>LeastPrivilege</RunLevel>
+      <RunLevel>HighestAvailable</RunLevel>
     </Principal>
   </Principals>
   <Settings>

@@ -207,9 +207,12 @@ const mutexName = `Local\` + appName
 // releases it if the process dies. No output parsing, locale-independent.
 func loopRunning() bool {
 	name, _ := syscall.UTF16PtrFromString(mutexName)
-	h, _, _ := procOpenMutexW.Call(0x00100000 /* SYNCHRONIZE */, 0, uintptr(unsafe.Pointer(name)))
+	h, _, err := procOpenMutexW.Call(0x00100000 /* SYNCHRONIZE */, 0, uintptr(unsafe.Pointer(name)))
 	if h == 0 {
-		return false
+		// The elevated loop's mutex exists but a non-elevated caller (GUI,
+		// status, Stream Deck) isn't allowed to open it: that still means
+		// it's running.
+		return err == syscall.ERROR_ACCESS_DENIED
 	}
 	syscall.CloseHandle(syscall.Handle(h))
 	return true
@@ -261,12 +264,19 @@ func notify(text string, ok bool) {
 		uintptr(unsafe.Pointer(u16("Mouse Jiggler test"))), flags)
 }
 
+// installDir is admin-only (Program Files): the task runs elevated, so its
+// exe must not be replaceable by anything running as the normal user.
 func installDir() string {
-	base := os.Getenv("LOCALAPPDATA")
+	base := os.Getenv("ProgramFiles")
 	if base == "" {
-		base = filepath.Dir(appDir())
+		base = `C:\Program Files`
 	}
-	return filepath.Join(base, "Programs", appName)
+	return filepath.Join(base, appName)
+}
+
+// legacyInstallDir is where versions before elevation installed to.
+func legacyInstallDir() string {
+	return filepath.Join(os.Getenv("LOCALAPPDATA"), "Programs", appName)
 }
 
 func schtasks(args ...string) (string, error) {
@@ -316,6 +326,9 @@ func copyFile(src, dst string) error {
 }
 
 func install(cfg *config) (string, error) {
+	if !isElevated() {
+		return runElevated("install", cfg.flagArgs())
+	}
 	self, err := os.Executable()
 	if err != nil {
 		return "", err
@@ -332,6 +345,13 @@ func install(cfg *config) (string, error) {
 		if err := copyFile(self, target); err != nil {
 			return "", fmt.Errorf("copy to %s: %w", target, err)
 		}
+	}
+	// Remove the old user-writable copy so stale shortcuts fail loudly
+	// instead of running an old version. Best effort.
+	if legacy := legacyInstallDir(); !strings.EqualFold(filepath.Dir(filepath.Clean(self)), filepath.Clean(legacy)) {
+		os.Remove(filepath.Join(legacy, "jiggler.exe.old"))
+		os.Remove(filepath.Join(legacy, "jiggler.exe"))
+		os.Remove(legacy)
 	}
 
 	u, err := user.Current()
@@ -369,6 +389,9 @@ func install(cfg *config) (string, error) {
 }
 
 func uninstall() (string, error) {
+	if !isElevated() {
+		return runElevated("uninstall", nil)
+	}
 	schtasks("/End", "/TN", taskName)
 	if out, err := schtasks("/Delete", "/TN", taskName, "/F"); err != nil {
 		return "", fmt.Errorf("schtasks /Delete failed: %s", out)

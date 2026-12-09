@@ -27,7 +27,9 @@ Double-click `jiggler.exe` to open a settings window. Everything in it can also 
    - **GUI:** double-click it, set the days, windows and interval, then click **Save & Install**.
    - **CLI** (no admin needed): `.\jiggler.exe install`
 
-   Either way, it copies the exe to `%LOCALAPPDATA%\Programs\mousejiggler-cli\jiggler.exe`, saves the config, registers the `MouseJigglerCLI` task and (re)starts it.
+   Either way, Windows shows one admin (UAC) prompt. It copies the exe to `C:\Program Files\mousejiggler-cli\jiggler.exe`, saves the config, registers the `MouseJigglerCLI` task and (re)starts it.
+
+   **Why admin:** the task runs elevated. Windows silently drops input from normal programs while an admin window has focus, such as an installer, an updater pop-up, Task Manager or an admin terminal. An elevated jiggler isn't blocked by those. Program Files is admin-only, so nothing running as your normal account can swap the exe that runs elevated. Pause, resume, status and the Stream Deck key don't need admin.
 
 ## Automating it
 
@@ -88,7 +90,7 @@ To use plain launcher keys instead of the plugin, point Stream Deck's **System â
 ```powershell
 $sh = New-Object -ComObject WScript.Shell
 $l = $sh.CreateShortcut("$env:LOCALAPPDATA\mousejiggler-cli\jiggler-toggle.lnk")
-$l.TargetPath = "$env:LOCALAPPDATA\Programs\mousejiggler-cli\jiggler.exe"; $l.Arguments = 'toggle'; $l.Save()
+$l.TargetPath = "$env:ProgramFiles\mousejiggler-cli\jiggler.exe"; $l.Arguments = 'toggle'; $l.Save()
 ```
 
 ## Caveats
