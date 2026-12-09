@@ -346,13 +346,7 @@ func install(cfg *config) (string, error) {
 			return "", fmt.Errorf("copy to %s: %w", target, err)
 		}
 	}
-	// Remove the old user-writable copy so stale shortcuts fail loudly
-	// instead of running an old version. Best effort.
-	if legacy := legacyInstallDir(); !strings.EqualFold(filepath.Dir(filepath.Clean(self)), filepath.Clean(legacy)) {
-		os.Remove(filepath.Join(legacy, "jiggler.exe.old"))
-		os.Remove(filepath.Join(legacy, "jiggler.exe"))
-		os.Remove(legacy)
-	}
+
 
 	u, err := user.Current()
 	if err != nil {
@@ -383,6 +377,14 @@ func install(cfg *config) (string, error) {
 	}
 	if out, err := schtasks("/Run", "/TN", taskName); err != nil {
 		return "", fmt.Errorf("task created but failed to start: %s", out)
+	}
+	// Only now that the new task is registered and started, remove the old
+	// user-writable copy so stale shortcuts fail loudly instead of running
+	// an old version. Best effort.
+	if legacy := legacyInstallDir(); !strings.EqualFold(filepath.Dir(filepath.Clean(self)), filepath.Clean(legacy)) {
+		os.Remove(filepath.Join(legacy, "jiggler.exe.old"))
+		os.Remove(filepath.Join(legacy, "jiggler.exe"))
+		os.Remove(legacy)
 	}
 	return fmt.Sprintf("Installed and started.\nDays: %s\nWindows: %s\nInterval: %s\nExe: %s",
 		cfg.days, strings.Join(cfg.windows, ", "), cfg.interval, target), nil
