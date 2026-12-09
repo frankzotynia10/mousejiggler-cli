@@ -97,6 +97,15 @@ func loadConfig() (*config, error) {
 	return c, nil
 }
 
+// flagArgs reproduces the config as CLI flags (for the elevated relaunch).
+func (c *config) flagArgs() []string {
+	args := []string{"--days", c.days}
+	for _, w := range c.windows {
+		args = append(args, "--window", w)
+	}
+	return append(args, "--interval", c.interval.String())
+}
+
 func (c *config) save() error {
 	if err := os.MkdirAll(appDir(), 0o755); err != nil {
 		return err

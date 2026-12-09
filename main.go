@@ -38,7 +38,7 @@ Usage:
 
 Commands:
   gui         Open the settings window
-  install     Save settings, copy jiggler to %%LOCALAPPDATA%%\Programs\%s,
+  install     (UAC prompt) Save settings, copy jiggler to %%ProgramFiles%%\%s,
               register the scheduled task (logon + window starts, wakes PC)
               and (re)start it. Re-run any time to apply changes.
   uninstall   Stop and remove the scheduled task
@@ -183,6 +183,7 @@ func main() {
 		}
 		return
 	}
+	args, resultFile := extractResultFile(args)
 	cfg, err := parseConfig(args)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
@@ -213,11 +214,13 @@ func main() {
 		if msg, err = install(cfg); err == nil {
 			fmt.Println(msg)
 		}
+		writeResult(resultFile, msg, err)
 	case "uninstall":
 		var msg string
 		if msg, err = uninstall(); err == nil {
 			fmt.Println(msg)
 		}
+		writeResult(resultFile, msg, err)
 	default:
 		usage()
 		os.Exit(2)
@@ -226,6 +229,30 @@ func main() {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		os.Exit(1)
 	}
+}
+
+// extractResultFile pulls the internal --result-file flag used by the
+// elevated relaunch out of args.
+func extractResultFile(args []string) ([]string, string) {
+	for i, a := range args {
+		if a == "--result-file" && i+1 < len(args) {
+			out := append(append([]string{}, args[:i]...), args[i+2:]...)
+			return out, args[i+1]
+		}
+	}
+	return args, ""
+}
+
+// writeResult reports an elevated child's outcome back to the parent.
+func writeResult(path, msg string, err error) {
+	if path == "" {
+		return
+	}
+	body := "OK\n" + msg
+	if err != nil {
+		body = "ERR\n" + err.Error()
+	}
+	os.WriteFile(path, []byte(body), 0o644)
 }
 
 type status struct {
