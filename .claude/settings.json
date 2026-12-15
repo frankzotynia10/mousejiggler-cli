@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|clear",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/HANDOFF.md\"; if [ -f \"$f\" ]; then echo '## Handoff from previous session (verify before trusting; delete .claude/HANDOFF.md when done)'; cat \"$f\"; fi; exit 0"
+          }
+        ]
+      }
+    ]
+  }
+}
