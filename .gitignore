@@ -1,4 +1,2 @@
 *.exe
 dist/
-.claude/HANDOFF.md
-.claude/settings.local.json
